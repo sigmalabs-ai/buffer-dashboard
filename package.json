@@ -1,0 +1,14 @@
+{
+  "name": "buffer-dashboard",
+  "version": "1.0.0",
+  "description": "Real-time dashboard for OpenClaw agents — context window health, session activity, and workspace state at a glance.",
+  "main": "lib/server.js",
+  "bin": {
+    "buffer-dashboard": "bin/cli.js"
+  },
+  "scripts": {
+    "start": "node bin/cli.js"
+  },
+  "keywords": ["openclaw", "buffer", "dashboard", "context-window", "agent"],
+  "license": "MIT"
+}

@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Buffer Dashboard</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface-raised: #1c2129;
+    --border: #30363d;
+    --text: #e6edf3;
+    --text-dim: #8b949e;
+    --text-muted: #484f58;
+    --green: #3fb950;
+    --yellow: #d29922;
+    --orange: #db6d28;
+    --red: #f85149;
+    --blue: #58a6ff;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    padding: 24px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  header h1 {
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .status-badge {
+    font-size: 12px;
+    padding: 4px 10px;
+    border-radius: 12px;
+    font-weight: 500;
+  }
+
+  .status-badge.connected { background: rgba(63,185,80,0.15); color: var(--green); }
+  .status-badge.disconnected { background: rgba(248,81,73,0.15); color: var(--red); }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+  }
+
+  .card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+
+  .card-title {
+    font-size: 14px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-dim);
+  }
+
+  .card-meta {
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .card.full-width { grid-column: 1 / -1; }
+
+  /* Context Monitor */
+  .context-display {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    margin-bottom: 16px;
+  }
+
+  .context-ring {
+    position: relative;
+    width: 120px;
+    height: 120px;
+    flex-shrink: 0;
+  }
+
+  .context-ring svg { transform: rotate(-90deg); }
+
+  .context-ring .ring-bg {
+    fill: none;
+    stroke: var(--border);
+    stroke-width: 8;
+  }
+
+  .context-ring .ring-fill {
+    fill: none;
+    stroke-width: 8;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.6s ease, stroke 0.3s ease;
+  }
+
+  .context-ring .ring-label {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+  }
+
+  .context-ring .pct {
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .context-ring .pct-unit {
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--text-dim);
+  }
+
+  .context-details { flex: 1; }
+
+  .context-model {
+    font-size: 13px;
+    color: var(--text-dim);
+    margin-bottom: 12px;
+  }
+
+  .token-breakdown {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .token-item {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    padding: 6px 10px;
+    background: var(--surface-raised);
+    border-radius: 4px;
+  }
+
+  .token-label { color: var(--text-dim); }
+  .token-value { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  /* Session Activity */
+  .session-meta {
+    display: flex;
+    gap: 20px;
+    margin-bottom: 16px;
+    font-size: 13px;
+    color: var(--text-dim);
+  }
+
+  .session-meta span { display: flex; align-items: center; gap: 4px; }
+
+  .focus-line {
+    font-size: 16px;
+    font-weight: 500;
+    margin-bottom: 12px;
+    color: var(--text);
+  }
+
+  .tag-section { margin-bottom: 10px; }
+
+  .tag-section-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+  }
+
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .tag {
+    font-size: 12px;
+    padding: 3px 10px;
+    background: var(--surface-raised);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    color: var(--text-dim);
+  }
+
+  .stats-row {
+    display: flex;
+    gap: 20px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+    font-size: 13px;
+    color: var(--text-dim);
+  }
+
+  .stat-item span { font-weight: 600; color: var(--text); }
+
+  /* Handoff State */
+  .handoff-content {
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--text-dim);
+  }
+
+  .handoff-field { margin-bottom: 12px; }
+
+  .handoff-field-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+  }
+
+  .handoff-field-value { color: var(--text); }
+
+  .handoff-scratch {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+
+  .scratch-label {
+    font-size: 12px;
+    color: var(--orange);
+    font-weight: 500;
+    margin-bottom: 8px;
+  }
+
+  .scratch-content {
+    font-size: 12px;
+    color: var(--text-dim);
+    white-space: pre-wrap;
+    max-height: 200px;
+    overflow-y: auto;
+    padding: 10px;
+    background: var(--surface-raised);
+    border-radius: 4px;
+    font-family: 'SF Mono', SFMono-Regular, Menlo, monospace;
+  }
+
+  /* Boot Payload */
+  .boot-summary {
+    display: flex;
+    gap: 20px;
+    margin-bottom: 16px;
+    font-size: 13px;
+  }
+
+  .boot-summary .label { color: var(--text-dim); }
+  .boot-summary .value { font-weight: 600; }
+
+  .boot-files { list-style: none; }
+
+  .boot-file {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 10px;
+    font-size: 13px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .boot-file:last-child { border-bottom: none; }
+
+  .boot-file-name {
+    font-family: 'SF Mono', SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+  }
+
+  .boot-file-size { font-variant-numeric: tabular-nums; }
+  .boot-file-size.over { color: var(--red); font-weight: 600; }
+  .boot-file-size.ok { color: var(--text-dim); }
+
+  .unavailable {
+    color: var(--text-muted);
+    font-style: italic;
+    font-size: 13px;
+  }
+
+  .zone-green { color: var(--green); }
+  .zone-yellow { color: var(--yellow); }
+  .zone-orange { color: var(--orange); }
+  .zone-red { color: var(--red); }
+
+  .stroke-green { stroke: var(--green); }
+  .stroke-yellow { stroke: var(--yellow); }
+  .stroke-orange { stroke: var(--orange); }
+  .stroke-red { stroke: var(--red); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Buffer Dashboard</h1>
+  <span id="conn-badge" class="status-badge disconnected">Connecting...</span>
+</header>
+
+<div class="grid">
+  <!-- Context Window Monitor -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Context Window</span>
+      <span class="card-meta" id="ctx-window-size"></span>
+    </div>
+    <div class="context-display">
+      <div class="context-ring">
+        <svg viewBox="0 0 120 120" width="120" height="120">
+          <circle class="ring-bg" cx="60" cy="60" r="52"></circle>
+          <circle class="ring-fill" id="ctx-ring" cx="60" cy="60" r="52"
+                  stroke-dasharray="326.73" stroke-dashoffset="326.73"></circle>
+        </svg>
+        <div class="ring-label">
+          <span class="pct" id="ctx-pct">--</span><span class="pct-unit">%</span>
+        </div>
+      </div>
+      <div class="context-details">
+        <div class="context-model" id="ctx-model">—</div>
+        <div class="token-breakdown">
+          <div class="token-item"><span class="token-label">Input</span><span class="token-value" id="tok-input">—</span></div>
+          <div class="token-item"><span class="token-label">Cache Read</span><span class="token-value" id="tok-cache-read">—</span></div>
+          <div class="token-item"><span class="token-label">Cache Write</span><span class="token-value" id="tok-cache-write">—</span></div>
+          <div class="token-item"><span class="token-label">Output</span><span class="token-value" id="tok-output">—</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Session Activity -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Session Activity</span>
+      <span class="card-meta" id="session-id"></span>
+    </div>
+    <div class="session-meta">
+      <span id="session-started">—</span>
+      <span id="session-duration">—</span>
+    </div>
+    <div id="session-focus" class="focus-line">—</div>
+    <div id="session-topics" class="tag-section"></div>
+    <div id="session-decisions" class="tag-section"></div>
+    <div id="session-outcomes" class="tag-section"></div>
+    <div class="stats-row" id="session-stats">
+      <div class="stat-item">User: <span id="stat-user">0</span></div>
+      <div class="stat-item">Assistant: <span id="stat-assistant">0</span></div>
+      <div class="stat-item">Tools: <span id="stat-tools">0</span></div>
+    </div>
+  </div>
+
+  <!-- Handoff State -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Handoff State</span>
+      <span class="card-meta" id="handoff-meta"></span>
+    </div>
+    <div id="handoff-body" class="handoff-content">
+      <span class="unavailable">No handoff data</span>
+    </div>
+  </div>
+
+  <!-- Boot Payload -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Boot Payload</span>
+    </div>
+    <div class="boot-summary">
+      <div><span class="label">Total: </span><span class="value" id="boot-total">—</span></div>
+      <div><span class="label">Memory files: </span><span class="value" id="boot-memory">—</span></div>
+      <div><span class="label">Skills: </span><span class="value" id="boot-skills">—</span></div>
+    </div>
+    <ul class="boot-files" id="boot-files"></ul>
+  </div>
+</div>
+
+<script>
+(function() {
+  const POLL_INTERVAL = 5000;
+  const CIRCUMFERENCE = 2 * Math.PI * 52; // matches r=52
+
+  const $ = (id) => document.getElementById(id);
+
+  function formatTokens(n) {
+    if (n == null) return '—';
+    if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M';
+    if (n >= 1000) return (n / 1000).toFixed(1) + 'K';
+    return String(n);
+  }
+
+  function formatBytes(n) {
+    if (n == null) return '—';
+    if (n >= 1024) return (n / 1024).toFixed(1) + ' KB';
+    return n + ' B';
+  }
+
+  function formatDuration(startedAt) {
+    if (!startedAt) return '—';
+    const start = new Date(startedAt);
+    const now = new Date();
+    const diff = Math.floor((now - start) / 1000);
+    if (diff < 0) return '—';
+    const hours = Math.floor(diff / 3600);
+    const mins = Math.floor((diff % 3600) / 60);
+    if (hours > 0) return hours + 'h ' + mins + 'm';
+    return mins + 'm';
+  }
+
+  function formatTime(iso) {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function formatRelative(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    const now = new Date();
+    const diff = Math.floor((now - d) / 1000);
+    if (diff < 60) return 'just now';
+    if (diff < 3600) return Math.floor(diff / 60) + 'm ago';
+    if (diff < 86400) return Math.floor(diff / 3600) + 'h ago';
+    return Math.floor(diff / 86400) + 'd ago';
+  }
+
+  function renderTags(containerId, label, items) {
+    const el = $(containerId);
+    if (!items || items.length === 0) {
+      el.innerHTML = '';
+      return;
+    }
+    el.innerHTML =
+      '<div class="tag-section-label">' + label + '</div>' +
+      '<div class="tags">' +
+      items.map(function(t) { return '<span class="tag">' + escapeHtml(t) + '</span>'; }).join('') +
+      '</div>';
+  }
+
+  function escapeHtml(str) {
+    var div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  function update(data) {
+    // Connection badge
+    $('conn-badge').className = 'status-badge connected';
+    $('conn-badge').textContent = 'Live';
+
+    // Context Window
+    var ctx = data.context || {};
+    var pct = ctx.percentage != null ? ctx.percentage : 0;
+    var zone = ctx.zone || 'green';
+
+    $('ctx-pct').textContent = pct.toFixed(1);
+    $('ctx-pct').className = 'pct zone-' + zone;
+
+    var offset = CIRCUMFERENCE - (CIRCUMFERENCE * Math.min(pct, 100) / 100);
+    var ring = $('ctx-ring');
+    ring.style.strokeDashoffset = offset;
+    ring.className.baseVal = 'ring-fill stroke-' + zone;
+
+    var session = data.session || {};
+    var ctxWin = session.contextWindow;
+    $('ctx-window-size').textContent = ctxWin ? formatTokens(ctxWin) + ' tokens' : '';
+    $('ctx-model').textContent = session.model || '—';
+
+    var bd = ctx.breakdown || {};
+    $('tok-input').textContent = formatTokens(bd.input);
+    $('tok-cache-read').textContent = formatTokens(bd.cacheRead);
+    $('tok-cache-write').textContent = formatTokens(bd.cacheWrite);
+    $('tok-output').textContent = formatTokens(bd.output);
+
+    // Session Activity
+    $('session-id').textContent = session.id ? session.id.substring(0, 8) + '...' : '';
+    $('session-started').textContent = session.startedAt ? 'Started ' + formatTime(session.startedAt) : '—';
+    $('session-duration').textContent = session.startedAt ? formatDuration(session.startedAt) : '';
+
+    var live = data.live || {};
+    $('session-focus').textContent = live.focus || 'No active focus';
+    $('session-focus').style.color = live.focus ? 'var(--text)' : 'var(--text-muted)';
+
+    renderTags('session-topics', 'Topics', live.topics);
+    renderTags('session-decisions', 'Decisions', live.decisions);
+    renderTags('session-outcomes', 'Outcomes', live.outcomes);
+
+    var stats = data.stats || {};
+    $('stat-user').textContent = stats.userMessages || 0;
+    $('stat-assistant').textContent = stats.assistantMessages || 0;
+    $('stat-tools').textContent = stats.toolCalls || 0;
+
+    // Handoff State
+    var handoff = data.handoff || {};
+    var hScratch = data.handoffScratch || {};
+
+    if (handoff.currentWork || handoff.stoppingPoint || (handoff.nextSteps && handoff.nextSteps.length)) {
+      $('handoff-meta').textContent = handoff.modifiedAt ? formatRelative(handoff.modifiedAt) + ' · ' + formatBytes(handoff.size) : '';
+
+      var html = '';
+      if (handoff.currentWork) {
+        html += '<div class="handoff-field"><div class="handoff-field-label">Current Work</div><div class="handoff-field-value">' + escapeHtml(handoff.currentWork) + '</div></div>';
+      }
+      if (handoff.stoppingPoint) {
+        html += '<div class="handoff-field"><div class="handoff-field-label">Stopping Point</div><div class="handoff-field-value">' + escapeHtml(handoff.stoppingPoint) + '</div></div>';
+      }
+      if (handoff.nextSteps && handoff.nextSteps.length) {
+        html += '<div class="handoff-field"><div class="handoff-field-label">Next Steps</div><div class="handoff-field-value">' +
+          handoff.nextSteps.map(function(s) { return '• ' + escapeHtml(s); }).join('<br>') + '</div></div>';
+      }
+      if (handoff.openQuestions > 0) {
+        html += '<div class="handoff-field"><div class="handoff-field-label">Open Questions</div><div class="handoff-field-value">' + handoff.openQuestions + '</div></div>';
+      }
+
+      if (hScratch.content) {
+        html += '<div class="handoff-scratch"><div class="scratch-label">Live Handoff Draft</div>';
+        html += '<div class="scratch-content">' + escapeHtml(hScratch.content) + '</div>';
+        if (hScratch.modifiedAt) {
+          html += '<div class="card-meta" style="margin-top:6px">' + formatRelative(hScratch.modifiedAt) + '</div>';
+        }
+        html += '</div>';
+      }
+
+      $('handoff-body').innerHTML = html;
+    } else {
+      $('handoff-meta').textContent = '';
+      $('handoff-body').innerHTML = '<span class="unavailable">No handoff data</span>';
+    }
+
+    // Boot Payload
+    var boot = data.boot || {};
+    $('boot-total').textContent = formatBytes(boot.total);
+    $('boot-memory').textContent = boot.memoryFiles != null ? boot.memoryFiles : '—';
+    $('boot-skills').textContent = boot.skills != null ? boot.skills : '—';
+
+    var filesEl = $('boot-files');
+    if (boot.files && boot.files.length) {
+      filesEl.innerHTML = boot.files.map(function(f) {
+        var cls = f.over ? 'over' : 'ok';
+        var sizeStr = formatBytes(f.size) + ' / ' + formatBytes(f.limit);
+        return '<li class="boot-file"><span class="boot-file-name">' + escapeHtml(f.name) + '</span><span class="boot-file-size ' + cls + '">' + sizeStr + '</span></li>';
+      }).join('');
+    } else {
+      filesEl.innerHTML = '<li class="boot-file"><span class="unavailable">No boot files found</span></li>';
+    }
+  }
+
+  function poll() {
+    fetch('/api/status')
+      .then(function(res) { return res.json(); })
+      .then(function(data) { update(data); })
+      .catch(function() {
+        $('conn-badge').className = 'status-badge disconnected';
+        $('conn-badge').textContent = 'Disconnected';
+      });
+  }
+
+  poll();
+  setInterval(poll, POLL_INTERVAL);
+})();
+</script>
+</body>
+</html>
